@@ -1,11 +1,13 @@
 import type { ReactElement } from "react";
 import { Redirect } from "expo-router";
+import { useAuth } from "@/providers";
 
-/**
- * Root index route.
- * In Phase 2, redirects directly to the main app tabs.
- * Authentication gating will be introduced in Step 3.3.
- */
 export default function IndexRoute(): ReactElement {
-  return <Redirect href="/(app)/(tabs)" />;
+  const { status } = useAuth();
+
+  if (status === "signedIn") {
+    return <Redirect href="/(app)/(tabs)" />;
+  }
+
+  return <Redirect href="/(auth)/sign-in" />;
 }

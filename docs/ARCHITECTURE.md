@@ -90,7 +90,7 @@ scripts/      check-rules.mjs
 - App start: `AuthProvider` status is `loading`. If a refresh token exists: `POST /auth/refresh` then `GET /me`. Result: `signedIn` or `signedOut`. The root layout shows a splash/loading view until it is resolved.
 - On a `401` (not from `/auth/*`): the client runs **one shared refresh** (single-flight: concurrent 401s wait for the same promise), then retries the original request once. If refresh fails: clear storage, status `signedOut`.
 - Sign-out: `POST /auth/logout` (best effort), clear secure store and the query cache.
-- Route protection: the root layout redirects based on status (check the current Expo Router docs for the recommended mechanism, e.g. protected routes or `Redirect`).
+- Route protection: `app/_layout.tsx` renders a loading view while `status === "loading"`, then gates `(auth)` and `(app)` groups declaratively using Expo Router `Stack.Protected`. `app/index.tsx` redirects to `/(app)/(tabs)` or `/(auth)/sign-in`.
 
 ## Server state (TanStack Query)
 
