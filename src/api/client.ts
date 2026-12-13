@@ -38,10 +38,11 @@ export interface RequestOptions {
 export interface AuthConfig {
   getAccessToken?: () => string | null;
   refresh?: () => Promise<string | null>;
-  onSignedOut?: () => void;
+  onSignedOut?: () => void | Promise<void>;
 }
 
 let authConfig: AuthConfig = {};
+let refreshPromise: Promise<string | null> | null = null;
 
 /**
  * Configure authentication callbacks for the HTTP client.
@@ -51,16 +52,45 @@ export function configureAuth(config: AuthConfig): void {
   authConfig = config;
 }
 
+/**
+ * Single-flight refresh guard: concurrent 401 responses await the same
+ * in-flight refresh promise instead of issuing competing /auth/refresh calls
+ * (which would fail due to refresh token rotation).
+ */
+async function runSingleFlightRefresh(): Promise<string | null> {
+  if (!authConfig.refresh) {
+    return null;
+  }
+
+  if (!refreshPromise) {
+    refreshPromise = authConfig.refresh().finally(() => {
+      refreshPromise = null;
+    });
+  }
+
+  return refreshPromise;
+}
+
 const DEFAULT_TIMEOUT_MS = 15000;
 
 /**
  * Unified HTTP request helper for Pennywise REST API.
- * Handles timeouts, bearer authentication, JSON parsing, and API error normalization.
+ * Handles timeouts, bearer authentication, single-flight 401 refresh,
+ * JSON parsing, and API error normalization.
  */
 export async function request<T>(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   options: RequestOptions = {}
+): Promise<T> {
+  return executeRequest<T>(method, path, options, false);
+}
+
+async function executeRequest<T>(
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+  path: string,
+  options: RequestOptions,
+  hasRetried: boolean
 ): Promise<T> {
   const {
     body,
@@ -110,13 +140,38 @@ export async function request<T>(
     const response = await fetch(url.toString(), {
       method,
       headers,
-      body: body !== undefined && method !== "GET" ? JSON.stringify(body) : undefined,
+      body:
+        body !== undefined && method !== "GET"
+          ? JSON.stringify(body)
+          : undefined,
       signal: controller.signal,
     });
 
     clearTimeout(timeoutId);
 
-    // 4. Handle non-2xx HTTP responses
+    // 4. Handle 401 with single-flight refresh and single retry (excluding /auth/*)
+    if (
+      response.status === 401 &&
+      auth &&
+      !normalizedPath.startsWith("/auth/") &&
+      !hasRetried &&
+      authConfig.refresh
+    ) {
+      let newToken: string | null = null;
+      try {
+        newToken = await runSingleFlightRefresh();
+      } catch {
+        newToken = null;
+      }
+
+      if (newToken) {
+        return executeRequest<T>(method, path, options, true);
+      }
+
+      await authConfig.onSignedOut?.();
+    }
+
+    // 5. Handle non-2xx HTTP responses
     if (!response.ok) {
       let errorData: unknown;
       try {
@@ -143,7 +198,7 @@ export async function request<T>(
       );
     }
 
-    // 5. Handle successful responses
+    // 6. Handle successful responses
     if (response.status === 204) {
       return undefined as T;
     }

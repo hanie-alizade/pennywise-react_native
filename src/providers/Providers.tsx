@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiError } from "@/api";
 import { isNetworkError } from "@/helpers";
+import { AuthProvider } from "./AuthProvider";
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -36,7 +37,7 @@ export interface ProvidersProps {
 export function Providers({ children }: ProvidersProps): ReactElement {
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
+      <AuthProvider>{children}</AuthProvider>
     </QueryClientProvider>
   );
 }
