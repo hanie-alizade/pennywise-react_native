@@ -1,43 +1,21 @@
 import type { ReactElement } from "react";
-import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { AppText, Button, Screen } from "@/components/ui";
-import { spacing } from "@/theme";
+import { AuthForm } from "@/components/common";
+import { useAuth } from "@/providers";
 
 export default function SignUpRoute(): ReactElement {
   const router = useRouter();
+  const { signUp } = useAuth();
 
   return (
-    <Screen style={styles.container}>
-      <AppText style={styles.title} variant="title">
-        Sign Up
-      </AppText>
-      <AppText style={styles.description} variant="body">
-        Sign up placeholder screen (auth forms arrive in Step 3.3).
-      </AppText>
-      <View style={styles.buttonGroup}>
-        <Button
-          accessibilityHint="Go back to sign in screen"
-          onPress={() => router.back()}
-          title="Already have an account? Sign In"
-          variant="secondary"
-        />
-      </View>
-    </Screen>
+    <AuthForm
+      mode="signUp"
+      onSubmit={signUp}
+      onSwitchMode={() => router.replace("/(auth)/sign-in")}
+      submitLabel="Create Account"
+      subtitle="Create your Pennywise account and personal workspace."
+      switchLabel="Already have an account? Sign In"
+      title="Create account"
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    padding: spacing.lg,
-  },
-  title: {
-    marginBottom: spacing.xs,
-  },
-  description: {
-    marginBottom: spacing.lg,
-  },
-  buttonGroup: {
-    gap: spacing.sm,
-  },
-});
