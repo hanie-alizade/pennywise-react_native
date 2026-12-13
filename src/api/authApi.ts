@@ -28,9 +28,10 @@ export const authApi = {
     });
   },
 
-  logout(): Promise<void> {
+  logout(refreshToken: string): Promise<void> {
     return request<void>("POST", "/auth/logout", {
-      auth: true,
+      body: { refreshToken },
+      auth: false,
     });
   },
 
